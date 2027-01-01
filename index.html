@@ -150,7 +150,7 @@ function openDoc(id){
 }
 function closeDetail(){$("detailView").classList.remove("open");}
 function editDoc(){
- let d=docs.find(x=>x.id===currentId);openForm();editingId=d.id;
+ let d=docs.find(x=>x.id===currentId);closeDetail();openForm();editingId=d.id;
  $("formTitle").textContent="Edit Document";
  $("fName").value=d.name;$("fFolder").value=d.folder;$("fNumber").value=d.number||"";
  $("fExpiry").value=d.expiry||"";$("fNotes").value=d.notes||"";
