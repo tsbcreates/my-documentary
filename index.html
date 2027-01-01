@@ -38,6 +38,7 @@ label{font-size:13px;color:#9a9aa5;display:block;margin-bottom:6px}
 <h1>My <span>Documentary</span></h1>
 <p class="sub">Your documents, safe in one place</p>
 <input id="search" placeholder="🔍 Search documents">
+<button onclick="addFolder()" style="width:100%;padding:12px;margin:10px 0;border:0;border-radius:12px;background:#6c5ce7;color:#fff;font-size:16px">+ New Folder</button>
 <div class="grid" id="folders"></div>
 <div id="results"></div>
 </div>
@@ -69,7 +70,8 @@ label{font-size:13px;color:#9a9aa5;display:block;margin-bottom:6px}
 </div>
 
 <script>
-const FOLDERS=[["Identity","🪪"],["Licence & Vehicle","🚗"],["Education","🎓"],["Bank","🏦"],["Medical","🏥"],["Others","📁"]];
+let FOLDERS=[["Identity","🪪"],["Licence & Vehicle","🚗"],["Education","🎓"],["Bank","🏦"],["Medical","🏥"],["Others","📁"]];FOLDERS=FOLDERS.concat(JSON.parse(localStorage.getItem("myFolders")||"[]"));
+function addFolder(){let n=prompt("Folder name? Example: AC");if(!n)return;n=n.trim();if(!n)return;if(FOLDERS.some(f=>f[0].toLowerCase()===n.toLowerCase())){alert("Indha folder already irukku bro");return}let e=prompt("Emoji? Example: ❄️","📁")||"📁";let c=JSON.parse(localStorage.getItem("myFolders")||"[]");c.push([n,e]);localStorage.setItem("myFolders",JSON.stringify(c));FOLDERS.push([n,e]);renderHome()}
 let db,docs=[],currentFolder=null,currentId=null,editingId=null;
 const $=id=>document.getElementById(id);
 const esc=s=>(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
