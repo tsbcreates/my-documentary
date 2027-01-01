@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<title>My Documentary</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:system-ui,sans-serif}
+body{background:#0b0b0f;color:#fff;min-height:100dvh;padding:20px 16px 100px}
+h1{font-size:28px}h1 span{color:#d4af37}
+.sub{color:#9a9aa5;margin:6px 0 18px}
+input,select,textarea{width:100%;padding:14px;border-radius:14px;border:1px solid #2a2a33;background:#15151c;color:#fff;font-size:16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:#15151c;border:1px solid #26262f;border-radius:20px;padding:20px 16px;cursor:pointer}
+.card:active{border-color:#d4af37}
+.icon{font-size:34px}.name{font-weight:700;margin-top:10px}
+.count{color:#9a9aa5;font-size:13px;margin-top:4px}
+#addBtn{position:fixed;right:20px;bottom:24px;width:62px;height:62px;border-radius:50%;border:none;background:#d4af37;color:#000;font-size:34px;font-weight:700;box-shadow:0 8px 24px rgba(212,175,55,.4)}
+.doc{display:flex;gap:14px;align-items:center;background:#15151c;border:1px solid #26262f;border-radius:18px;padding:12px;margin-bottom:12px;cursor:pointer}
+.doc img{width:58px;height:58px;object-fit:cover;border-radius:12px;background:#222}
+.badge{font-size:11px;padding:3px 8px;border-radius:20px;background:#d4af37;color:#000;font-weight:700}
+.badge.red{background:#e5484d;color:#fff}
+.muted{color:#9a9aa5;font-size:13px}
+.overlay{position:fixed;inset:0;background:#0b0b0f;overflow:auto;padding:20px 16px 40px;display:none;z-index:10}
+.overlay.open{display:block}
+.btn{width:100%;padding:15px;border:none;border-radius:14px;background:#d4af37;color:#000;font-weight:800;font-size:16px;margin-top:8px}
+.btn.dark{background:#1d1d26;color:#fff}.btn.red{background:#e5484d;color:#fff}
+label{font-size:13px;color:#9a9aa5;display:block;margin-bottom:6px}
+.bigimg{width:100%;border-radius:16px;margin-bottom:12px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.back{background:#1d1d26;color:#fff;border:none;width:42px;height:42px;border-radius:50%;font-size:20px}
+.empty{text-align:center;color:#9a9aa5;padding:50px 0}
+</style>
+</head>
+<body>
+<div id="home">
+<h1>My <span>Documentary</span></h1>
+<p class="sub">Your documents, safe in one place</p>
+<input id="search" placeholder="🔍 Search documents">
+<div class="grid" id="folders"></div>
+<div id="results"></div>
+</div>
+
+<div id="folderView" style="display:none">
+<div class="top"><button class="back" onclick="goHome()">←</button><h2 id="folderTitle"></h2></div>
+<div id="docList"></div>
+</div>
+
+<button id="addBtn" onclick="openForm()">+</button>
+
+<div class="overlay" id="formView">
+<div class="top"><button class="back" onclick="closeForm()">←</button><h2 id="formTitle">Add Document</h2></div>
+<label>Document name *</label><input id="fName" placeholder="Example: Aadhaar Card">
+<label>Folder</label><select id="fFolder"></select>
+<label>Front side photo *</label><input type="file" id="fFront" accept="image/*">
+<label>Back side photo</label><input type="file" id="fBack" accept="image/*">
+<label>Document number</label><input id="fNumber" placeholder="Optional">
+<label>Expiry date</label><input type="date" id="fExpiry">
+<label>Notes</label><textarea id="fNotes" rows="3" placeholder="Optional"></textarea>
+<button class="btn" onclick="saveDoc()">Save Document</button>
+</div>
+
+<div class="overlay" id="detailView">
+<div class="top"><button class="back" onclick="closeDetail()">←</button><h2 id="dName"></h2></div>
+<div id="dBody"></div>
+<button class="btn dark" onclick="editDoc()">Edit</button>
+<button class="btn red" onclick="deleteDoc()">Delete</button>
+</div>
+
+<script>
+const FOLDERS=[["Identity","🪪"],["Licence & Vehicle","🚗"],["Education","🎓"],["Bank","🏦"],["Medical","🏥"],["Others","📁"]];
+let db,docs=[],currentFolder=null,currentId=null,editingId=null;
+const $=id=>document.getElementById(id);
+const esc=s=>(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+let req=indexedDB.open("MyDocumentary",1);
+req.onupgradeneeded=e=>e.target.result.createObjectStore("docs",{keyPath:"id"});
+req.onsuccess=e=>{db=e.target.result;load();};
+
+function load(){
+ db.transaction("docs").objectStore("docs").getAll().onsuccess=e=>{docs=e.target.result;renderHome();if(currentFolder)renderDocs();};
+}
+function badge(d){
+ if(!d.expiry)return"";
+ let days=Math.ceil((new Date(d.expiry)-new Date())/864e5);
+ if(days<0)return' <span class="badge red">Expired</span>';
+ if(days<=30)return' <span class="badge">Expiring soon</span>';
+ return"";
+}
+function docHTML(d){
+ return `<div class="doc" onclick="openDoc(${d.id})"><img src="${d.front}"><div><b>${esc(d.name)}</b>${badge(d)}<div class="muted">${esc(d.folder)}${d.expiry?" · Exp: "+d.expiry:""}</div></div></div>`;
+}
+function renderHome(){
+ $("folders").innerHTML=FOLDERS.map(([n,i])=>{
+  let c=docs.filter(d=>d.folder===n).length;
+  return `<div class="card" onclick="openFolder('${n}')"><div class="icon">${i}</div><div class="name">${n}</div><div class="count">${c} document${c==1?"":"s"}</div></div>`;
+ }).join("");
+}
+$("search").oninput=e=>{
+ let q=e.target.value.trim().toLowerCase();
+ $("folders").style.display=q?"none":"grid";
+ $("results").innerHTML=q?(docs.filter(d=>d.name.toLowerCase().includes(q)).map(docHTML).join("")||'<div class="empty">No documents found</div>'):"";
+};
+function openFolder(n){currentFolder=n;$("home").style.display="none";$("folderView").style.display="block";$("folderTitle").textContent=n;renderDocs();}
+function goHome(){currentFolder=null;$("folderView").style.display="none";$("home").style.display="block";renderHome();}
+function renderDocs(){
+ let list=docs.filter(d=>d.folder===currentFolder);
+ $("docList").innerHTML=list.length?list.map(docHTML).join(""):'<div class="empty">📁<br><br>No documents yet<br>Tap + to add</div>';
+}
+$("fFolder").innerHTML=FOLDERS.map(([n])=>`<option>${n}</option>`).join("");
+
+function openForm(){
+ editingId=null;$("formTitle").textContent="Add Document";
+ ["fName","fNumber","fExpiry","fNotes","fFront","fBack"].forEach(i=>$(i).value="");
+ if(currentFolder)$("fFolder").value=currentFolder;
+ $("formView").classList.add("open");
+}
+function closeForm(){$("formView").classList.remove("open");}
+
+function imgData(file){
+ return new Promise(res=>{
+  if(!file)return res(null);
+  let img=new Image();img.onload=()=>{
+   let s=Math.min(1,1200/Math.max(img.width,img.height));
+   let c=document.createElement("canvas");c.width=img.width*s;c.height=img.height*s;
+   c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+   res(c.toDataURL("image/jpeg",.82));
+  };img.src=URL.createObjectURL(file);
+ });
+}
+async function saveDoc(){
+ let name=$("fName").value.trim();
+ if(!name)return alert("Document name podunga");
+ let old=docs.find(d=>d.id===editingId);
+ let front=await imgData($("fFront").files[0])||(old&&old.front);
+ let back=await imgData($("fBack").files[0])||(old&&old.back)||"";
+ if(!front)return alert("Front side photo select pannunga");
+ let doc={id:editingId||Date.now(),name,folder:$("fFolder").value,number:$("fNumber").value,expiry:$("fExpiry").value,notes:$("fNotes").value,front,back};
+ db.transaction("docs","readwrite").objectStore("docs").put(doc).onsuccess=()=>{closeForm();closeDetail();load();alert("Saved ✅");};
+}
+function openDoc(id){
+ currentId=id;let d=docs.find(x=>x.id===id);
+ $("dName").textContent=d.name;
+ $("dBody").innerHTML=`<img class="bigimg" src="${d.front}">${d.back?`<img class="bigimg" src="${d.back}">`:""}
+ ${d.number?`<p class="muted">Number</p><p>${esc(d.number)}</p><br>`:""}
+ ${d.expiry?`<p class="muted">Expiry</p><p>${d.expiry}${badge(d)}</p><br>`:""}
+ ${d.notes?`<p class="muted">Notes</p><p>${esc(d.notes)}</p>`:""}`;
+ $("detailView").classList.add("open");
+}
+function closeDetail(){$("detailView").classList.remove("open");}
+function editDoc(){
+ let d=docs.find(x=>x.id===currentId);openForm();editingId=d.id;
+ $("formTitle").textContent="Edit Document";
+ $("fName").value=d.name;$("fFolder").value=d.folder;$("fNumber").value=d.number||"";
+ $("fExpiry").value=d.expiry||"";$("fNotes").value=d.notes||"";
+}
+function deleteDoc(){
+ if(!confirm("Indha document delete pannalama?"))return;
+ db.transaction("docs","readwrite").objectStore("docs").delete(currentId).onsuccess=()=>{closeDetail();load();};
+}
+</script>
+</body>
+</html>
